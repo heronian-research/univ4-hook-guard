@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "univ4-hook-guard"
+version = "0.2.0"
+description = "Zero-dependency Uniswap v4 & Unichain hook permission verifier, static callback security scanner, and 0-wei EVM SwapMath/PoolManager differential harness."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+keywords = ["uniswap-v4", "unichain", "hooks", "security", "formal-verification", "foundry", "defi"]
+dependencies = []

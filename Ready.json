@@ -1,0 +1,100 @@
+{
+  "schema": "univ4_hook_guard.ready.v1",
+  "version": "0.2.0",
+  "license": "Apache-2.0",
+  "platform_verified": "Windows-11-10.0.26300-SP0 | Python 3.15.2",
+  "summary": {
+    "gates_passed": 6,
+    "gates_total": 6,
+    "gate1_ast_purity": {
+      "modules_checked": [
+        "univ4_math.py",
+        "hook_safety.py"
+      ],
+      "ast_nodes_inspected": 6334,
+      "floats": 0,
+      "true_divisions": 0
+    },
+    "gate2_swapmath_multitick": {
+      "vectors_verified": 1024,
+      "multitick_conservation_ok": true
+    },
+    "gate3_hook_14bit_lattice": {
+      "masks_exhaustively_checked": 16384,
+      "valid_v4_masks": 5184,
+      "rejected_orphan_delta_masks": 11200
+    },
+    "gate4_solidity_hook_scanner": {
+      "safe_fixture_passed": true,
+      "vulnerable_rules_caught": [
+        "HOOK_ADDRESS_MASK_MISMATCH",
+        "MISSING_ONLY_POOL_MANAGER_GUARD",
+        "ORPHAN_RETURNS_DELTA_PERMISSION",
+        "UNAUTHENTICATED_UNLOCK_CALLBACK"
+      ]
+    },
+    "gate5_mutation_kills": {
+      "quarantine_mutants_killed": "6/6",
+      "semantic_mutants_killed": "10/10"
+    }
+  },
+  "file_count_excluding_ready_json": 11,
+  "manifest_tree_sha256": "25a4dd7e02f59d690d4988c5f7d456048ad787db4d60fc76a1f4956a1965f8bd",
+  "files": [
+    {
+      "relpath": ".gitignore",
+      "size_bytes": 66,
+      "sha256": "82e68950d4b64ad6800e2471c03551548a2431ddb9e570e4305771f38484f63e"
+    },
+    {
+      "relpath": "LICENSE",
+      "size_bytes": 7165,
+      "sha256": "7dad6fed23c2fec5c803221817e186f8182ad451e8a3767eb94e8c9ab8055fe6"
+    },
+    {
+      "relpath": "README.md",
+      "size_bytes": 4620,
+      "sha256": "41f44a24dd672e610d8b5b1af472220e28284807731a7df42e87b01ce705d551"
+    },
+    {
+      "relpath": "foundry/foundry.toml",
+      "size_bytes": 173,
+      "sha256": "d7893c9250cd759ff3baa567c851e7b670509b24b27b3251220c7ace7c02a0bc"
+    },
+    {
+      "relpath": "foundry/src/UniV4ReferenceMath.sol",
+      "size_bytes": 29829,
+      "sha256": "057cf649ff2359b6c0b2bfe182b42d70c36e8be82201b49e6e711c0b84fda19f"
+    },
+    {
+      "relpath": "foundry/test/UniV4ReferenceMath.t.sol",
+      "size_bytes": 3532,
+      "sha256": "d872935ae4e4678df1add718e37714ffee68ac0e356fa9a2a2ba3708244b6237"
+    },
+    {
+      "relpath": "hook_safety.py",
+      "size_bytes": 15222,
+      "sha256": "41c5a0e982afdeeede1854ccafa76d617b1c1449c9f888b23242d14602d4040b"
+    },
+    {
+      "relpath": "pyproject.toml",
+      "size_bytes": 525,
+      "sha256": "efc74e2d2cffedf8fb664294a5c9c7058eeab64eb7dc8db04e55a909876386ed"
+    },
+    {
+      "relpath": "repo_quarantine.py",
+      "size_bytes": 9272,
+      "sha256": "0859454270721de3cfacafedf5e92dce79aba77ae6b8a022b6a6f831550ca725"
+    },
+    {
+      "relpath": "univ4_math.py",
+      "size_bytes": 29469,
+      "sha256": "f8099bd4194cf17e4572ea134ffa8d1c392230f1fc11f3e5f752d438f14e61a3"
+    },
+    {
+      "relpath": "verify_univ4_guard.py",
+      "size_bytes": 19902,
+      "sha256": "6d4c34d63cc25cc3d9508cf22a856d907ae9c78b095cd2d97397f169bd7f802d"
+    }
+  ]
+}
