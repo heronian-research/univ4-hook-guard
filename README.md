@@ -1,10 +1,10 @@
 # UniV4 Hook Guard (`univ4-hook-guard`)
 
-**Zero-dependency Uniswap v4 & Unichain hook permission verifier, static Solidity callback scanner, and `0`-wei `PoolManager` / `SwapMath` differential verification suite.**
+**Zero-dependency Uniswap v4 & Unichain hook permission verifier, static Solidity callback scanner, and `0`-wei conservation checks of our own `PoolManager` / `SwapMath` model in Python and Solidity, not yet compared with a pinned `uniswap/v4-core` commit.**
 
 - **License:** `Apache-2.0`
 - **Python Runtime:** `100%` Python `>= 3.10` standard library (`0` third-party packages, `0` floats, `0` true-division `/` drift, `0` network sockets)
-- **Solidity Differential Suite:** Zero-submodule Foundry reference & parity tests (`foundry/`, `solc 0.8.26`, `cancun`, `ffi = false`)
+- **Solidity Reference Tests:** Zero-submodule Foundry tests of our own Solidity reference (`foundry/`, `solc 0.8.26`, `cancun`, `ffi = false`): tick-math bounds and roundtrip, swap-step conservation, one multi-tick scenario also checked in Python, and hook masks; not yet compared with a pinned `uniswap/v4-core` commit
 - **Verified Gates (`6/6 PASS`):** AST zero-float/division audit, `1,024` `SwapMath` + multi-tick `TickBitmap` conservation vectors, exhaustive **`16,384`-mask (`2^14`)** `Hooks.sol` permission verification, static Solidity hook vulnerability detection, `6/6` pre-build quarantine mutants, and **`10/10` single-site math/hook semantic mutants killed (`100%`)**.
 
 ---
@@ -43,7 +43,7 @@ forge test --offline -vv
 
 | Path | Role | Verified Guarantee |
 | :--- | :--- | :--- |
-| [`univ4_math.py`](univ4_math.py) | `0`-wei `PoolManager` & `SwapMath` twin | Pure 256-bit integer `FullMath`, `TickMath`, `SqrtPriceMath`, `ProtocolFeeLibrary`, `SwapMath` (`exact_in` & `exact_out`), and 256-tick `TickBitmap` multi-word traversal (`0` floats, AST-checked). |
+| [`univ4_math.py`](univ4_math.py) | `PoolManager` & `SwapMath` model with `0`-wei conservation checks | Pure 256-bit integer `FullMath`, `TickMath`, `SqrtPriceMath`, `ProtocolFeeLibrary`, `SwapMath` (`exact_in` & `exact_out`), and 256-tick `TickBitmap` multi-word traversal (`0` floats, AST-checked). |
 | [`hook_safety.py`](hook_safety.py) | `14`-bit `Hooks.sol` & `.sol` static analyzer | Exhaustively validates all `16,384` 14-bit hook masks (`5,184` valid / `11,200` orphan-delta rejected), classifies integrator delta risk tiers, and flags missing `onlyPoolManager` / `unlockCallback` guards in Solidity hook sources. |
 | [`repo_quarantine.py`](repo_quarantine.py) | Pre-compile Foundry & repo quarantine | Blocks `foundry.toml` `ffi = true`, `fs_permissions`, unsafe `.gitmodules`, and Trojan-Source / Unicode prompt injection (`6/6` mutants killed). |
 | [`foundry/src/UniV4ReferenceMath.sol`](foundry/src/UniV4ReferenceMath.sol) | Standalone Solidity `0.8.26` reference | Zero-submodule Solidity implementation of 512-bit `mulDivDown`/`mulDivUp`, `TickMath`, `SqrtPriceMath`, `SwapMath`, multi-tick `quoteExactInMultiTick`, and `isValidV4HookMask`. |

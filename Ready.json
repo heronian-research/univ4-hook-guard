@@ -1,6 +1,6 @@
 {
   "schema": "univ4_hook_guard.ready.v1",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "Apache-2.0",
   "platform_verified": "Windows-11-10.0.26300-SP0 | Python 3.15.2",
   "summary": {
@@ -38,9 +38,14 @@
       "semantic_mutants_killed": "10/10"
     }
   },
-  "file_count_excluding_ready_json": 11,
-  "manifest_tree_sha256": "25a4dd7e02f59d690d4988c5f7d456048ad787db4d60fc76a1f4956a1965f8bd",
+  "file_count_excluding_ready_json": 12,
+  "manifest_tree_sha256": "194ecb2a0b5a7b248d57bae22113fdb68affac3910b58956f1c0fafaf82979c5",
   "files": [
+    {
+      "relpath": ".github/workflows/verify.yml",
+      "size_bytes": 2629,
+      "sha256": "5b14062b9ce65f4a3254f4d95d4b74454f98679ff38115aedc2d428acdcb0edb"
+    },
     {
       "relpath": ".gitignore",
       "size_bytes": 66,
@@ -53,8 +58,8 @@
     },
     {
       "relpath": "README.md",
-      "size_bytes": 4620,
-      "sha256": "41f44a24dd672e610d8b5b1af472220e28284807731a7df42e87b01ce705d551"
+      "size_bytes": 4916,
+      "sha256": "942e3803d870bff387492b34308f22f6c3964c55335cdafb25cba93f2611d79e"
     },
     {
       "relpath": "foundry/foundry.toml",
@@ -78,13 +83,13 @@
     },
     {
       "relpath": "pyproject.toml",
-      "size_bytes": 525,
-      "sha256": "efc74e2d2cffedf8fb664294a5c9c7058eeab64eb7dc8db04e55a909876386ed"
+      "size_bytes": 570,
+      "sha256": "0abca79de68c548d08fb90467bdf769bdfef789e7f80c789e0bea309a21b03b2"
     },
     {
       "relpath": "repo_quarantine.py",
-      "size_bytes": 9272,
-      "sha256": "0859454270721de3cfacafedf5e92dce79aba77ae6b8a022b6a6f831550ca725"
+      "size_bytes": 11731,
+      "sha256": "440c35392b2b645e23a11ccc7a3cd68271cb55d013ac91033cb93987c33c8306"
     },
     {
       "relpath": "univ4_math.py",
@@ -94,7 +99,7 @@
     {
       "relpath": "verify_univ4_guard.py",
       "size_bytes": 19902,
-      "sha256": "6d4c34d63cc25cc3d9508cf22a856d907ae9c78b095cd2d97397f169bd7f802d"
+      "sha256": "c7bd9450efa4ccc0ef947293dba9071b170376fd678f3cd55d411849cb8c9139"
     }
   ]
 }

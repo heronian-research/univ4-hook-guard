@@ -377,7 +377,7 @@ def build_manifest(repo_dir: Path, summary: dict[str, Any]) -> dict[str, Any]:
     tree_sha = hashlib.sha256(json.dumps(entries, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
     return {
         "schema": "univ4_hook_guard.ready.v1",
-        "version": "0.2.0",
+        "version": "0.2.1",
         "license": "Apache-2.0",
         "platform_verified": f"{platform.platform()} | Python {platform.python_version()}",
         "summary": summary,

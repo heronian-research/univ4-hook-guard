@@ -1,0 +1,76 @@
+# Runs the univ4-hook-guard verifier on Linux, macOS and Windows with the oldest and newest supported Python,
+# the Foundry tests of the Solidity reference on Linux, and a check that repo_quarantine.py is the solace-guard copy.
+# Each action is pinned to the commit of its newest release tag, read on 2026-12-09 with git ls-remote on github.com.
+# No secrets are used; the token can only read the repository.
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.10", "3.14"]
+    steps:
+      - name: Keep line endings as committed (the seal hashes the bytes)
+        run: git config --global core.autocrlf false
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run the 6 gates and the 16 mutant kills
+        run: python -I -B -X utf8 verify_univ4_guard.py
+
+  foundry:
+    name: Foundry tests of the Solidity reference (ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.10.1
+      - name: Run the Foundry tests
+        working-directory: foundry
+        run: forge test -vv
+
+  scanner-pin:
+    name: repo_quarantine.py is the solace-guard copy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the scanner's SHA-256 with the solace-guard copy
+        run: |
+          expected=440c35392b2b645e23a11ccc7a3cd68271cb55d013ac91033cb93987c33c8306
+          actual=$(sha256sum repo_quarantine.py | cut -d' ' -f1)
+          echo "expected $expected"
+          echo "actual   $actual"
+          test "$actual" = "$expected"
