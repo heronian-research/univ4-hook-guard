@@ -8,3 +8,16 @@ evm_version = "cancun"
 optimizer = true
 optimizer_runs = 200
 ffi = false
+
+# Differential tests against uniswap/v4-core v4.0.0, commit e50237c43811bd9b526eff40f26772152a42daba.
+# Test-only: CI fetches that commit into lib/v4-core and runs `forge test` with FOUNDRY_PROFILE=v4core.
+# The default profile never compiles test-v4core and still has no dependency.
+[profile.v4core]
+test = "test-v4core"
+libs = ["lib"]
+remappings = ["v4-core/=lib/v4-core/"]
+auto_detect_remappings = false
+
+[profile.v4core.fuzz]
+runs = 10000
+seed = "0x227"

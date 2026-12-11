@@ -1,6 +1,6 @@
 {
   "schema": "univ4_hook_guard.ready.v1",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "license": "Apache-2.0",
   "platform_verified": "Windows-11-10.0.26300-SP0 | Python 3.15.2",
   "summary": {
@@ -38,18 +38,23 @@
       "semantic_mutants_killed": "10/10"
     }
   },
-  "file_count_excluding_ready_json": 12,
-  "manifest_tree_sha256": "194ecb2a0b5a7b248d57bae22113fdb68affac3910b58956f1c0fafaf82979c5",
+  "file_count_excluding_ready_json": 17,
+  "manifest_tree_sha256": "00f75c363167eef2d5739554e4247059d03959e7a621228dc0624e0d6231fa28",
   "files": [
     {
+      "relpath": ".gitattributes",
+      "size_bytes": 8,
+      "sha256": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da"
+    },
+    {
       "relpath": ".github/workflows/verify.yml",
-      "size_bytes": 2629,
-      "sha256": "5b14062b9ce65f4a3254f4d95d4b74454f98679ff38115aedc2d428acdcb0edb"
+      "size_bytes": 3748,
+      "sha256": "d46db2da4adb723b994589be97783044c1fe78cfaac062b11e83423bf81e9105"
     },
     {
       "relpath": ".gitignore",
-      "size_bytes": 66,
-      "sha256": "82e68950d4b64ad6800e2471c03551548a2431ddb9e570e4305771f38484f63e"
+      "size_bytes": 80,
+      "sha256": "c7852cc8056164635d8df77338fd0a158068e3ebedb183780f66bb15dbc6e235"
     },
     {
       "relpath": "LICENSE",
@@ -58,18 +63,38 @@
     },
     {
       "relpath": "README.md",
-      "size_bytes": 4916,
-      "sha256": "942e3803d870bff387492b34308f22f6c3964c55335cdafb25cba93f2611d79e"
+      "size_bytes": 8173,
+      "sha256": "ced785f638cf654c0ab731b68c0df635843bdcacadaade91d83c23dcbb06c87a"
     },
     {
       "relpath": "foundry/foundry.toml",
-      "size_bytes": 173,
-      "sha256": "d7893c9250cd759ff3baa567c851e7b670509b24b27b3251220c7ace7c02a0bc"
+      "size_bytes": 645,
+      "sha256": "0987874722560ae07def505dabebacb414d3babdb189f84bfcc900d65c88d696"
     },
     {
       "relpath": "foundry/src/UniV4ReferenceMath.sol",
       "size_bytes": 29829,
       "sha256": "057cf649ff2359b6c0b2bfe182b42d70c36e8be82201b49e6e711c0b84fda19f"
+    },
+    {
+      "relpath": "foundry/test-v4core/V4CoreDiff.t.sol",
+      "size_bytes": 7683,
+      "sha256": "8b663efef51254ffaf4e6db19bc0575bd7a808c7eb7f92ef8456ac0ba99ae18a"
+    },
+    {
+      "relpath": "foundry/test-v4core/V4CoreHarness.sol",
+      "size_bytes": 6027,
+      "sha256": "5a490ec3c188face51c255aab6fbfc992eeb5bf29f226f584f046e91db77e862"
+    },
+    {
+      "relpath": "foundry/test-v4core/V4CorePoolHarness.sol",
+      "size_bytes": 3524,
+      "sha256": "3a4521cf594a8bd135c10a9359873315ad8feb684927f083b8da3a2b488dc1f7"
+    },
+    {
+      "relpath": "foundry/test-v4core/V4CoreSwapDiff.t.sol",
+      "size_bytes": 12401,
+      "sha256": "40dcdc060ef78da2d505a117433b804ec28f02a5a021a6e2e97a17e2dedaadf4"
     },
     {
       "relpath": "foundry/test/UniV4ReferenceMath.t.sol",
@@ -84,7 +109,7 @@
     {
       "relpath": "pyproject.toml",
       "size_bytes": 570,
-      "sha256": "0abca79de68c548d08fb90467bdf769bdfef789e7f80c789e0bea309a21b03b2"
+      "sha256": "830b5ae668c8f9da7885f04236bd351014fd2c025ceb966461be9a2f595acc33"
     },
     {
       "relpath": "repo_quarantine.py",
@@ -99,7 +124,7 @@
     {
       "relpath": "verify_univ4_guard.py",
       "size_bytes": 19902,
-      "sha256": "c7bd9450efa4ccc0ef947293dba9071b170376fd678f3cd55d411849cb8c9139"
+      "sha256": "c53e609aeea860eff63223a9299dbc3e03e74dab4e08fb73c291dc581c890997"
     }
   ]
 }
