@@ -39,6 +39,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Run the 6 gates and the 16 mutant kills
         run: python -I -B -X utf8 verify_univ4_guard.py
+      - name: Run the verifier under python -O
+        run: python -O -I -B -X utf8 verify_univ4_guard.py
 
   foundry:
     name: Foundry tests of the Solidity reference (ubuntu)

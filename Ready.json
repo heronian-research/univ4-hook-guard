@@ -1,6 +1,6 @@
 {
   "schema": "univ4_hook_guard.ready.v1",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "license": "Apache-2.0",
   "platform_verified": "Windows-11-10.0.26300-SP0 | Python 3.15.2",
   "summary": {
@@ -11,9 +11,16 @@
         "univ4_math.py",
         "hook_safety.py"
       ],
+      "all_python_files_checked": [
+        "univ4_math.py",
+        "hook_safety.py",
+        "repo_quarantine.py",
+        "verify_univ4_guard.py"
+      ],
       "ast_nodes_inspected": 6334,
       "floats": 0,
-      "true_divisions": 0
+      "true_divisions": 0,
+      "bare_assert_statements": 0
     },
     "gate2_swapmath_multitick": {
       "vectors_verified": 1024,
@@ -36,10 +43,18 @@
     "gate5_mutation_kills": {
       "quarantine_mutants_killed": "6/6",
       "semantic_mutants_killed": "10/10"
+    },
+    "gate6_license_and_opt_tamper": {
+      "license_bytes": 11358,
+      "license_sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "notice_bytes": 3035,
+      "notice_sha256": "3495f7630ee793e1ce454682fb74338704fb3f74b301e13adb627587aa1153c0",
+      "tamper_cases_verified_normal_and_opt": 4,
+      "subprocesses_verified": 8
     }
   },
-  "file_count_excluding_ready_json": 17,
-  "manifest_tree_sha256": "00f75c363167eef2d5739554e4247059d03959e7a621228dc0624e0d6231fa28",
+  "file_count_excluding_ready_json": 18,
+  "manifest_tree_sha256": "e36e7b9593b53ec4d1b391368c0ed13a8c0210c502a7d101c0f250709b6fbe5d",
   "files": [
     {
       "relpath": ".gitattributes",
@@ -48,8 +63,8 @@
     },
     {
       "relpath": ".github/workflows/verify.yml",
-      "size_bytes": 3748,
-      "sha256": "d46db2da4adb723b994589be97783044c1fe78cfaac062b11e83423bf81e9105"
+      "size_bytes": 3854,
+      "sha256": "c0e4e6ccece383cd98e58aad4c1349e034b914f91b4fe2c184ea9e2e21acf878"
     },
     {
       "relpath": ".gitignore",
@@ -58,8 +73,13 @@
     },
     {
       "relpath": "LICENSE",
-      "size_bytes": 7165,
-      "sha256": "7dad6fed23c2fec5c803221817e186f8182ad451e8a3767eb94e8c9ab8055fe6"
+      "size_bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "relpath": "NOTICE",
+      "size_bytes": 3035,
+      "sha256": "3495f7630ee793e1ce454682fb74338704fb3f74b301e13adb627587aa1153c0"
     },
     {
       "relpath": "README.md",
@@ -73,8 +93,8 @@
     },
     {
       "relpath": "foundry/src/UniV4ReferenceMath.sol",
-      "size_bytes": 29829,
-      "sha256": "057cf649ff2359b6c0b2bfe182b42d70c36e8be82201b49e6e711c0b84fda19f"
+      "size_bytes": 33488,
+      "sha256": "44d90d799106e5769f08940c796b754838f32e72cf9f0e1aa765614c8f1d5c0a"
     },
     {
       "relpath": "foundry/test-v4core/V4CoreDiff.t.sol",
@@ -108,8 +128,8 @@
     },
     {
       "relpath": "pyproject.toml",
-      "size_bytes": 570,
-      "sha256": "830b5ae668c8f9da7885f04236bd351014fd2c025ceb966461be9a2f595acc33"
+      "size_bytes": 789,
+      "sha256": "7c4b254de1ec89dd26a3197c1d81ecefe267aeda5d64fc7af8f148b61b106abd"
     },
     {
       "relpath": "repo_quarantine.py",
@@ -123,8 +143,8 @@
     },
     {
       "relpath": "verify_univ4_guard.py",
-      "size_bytes": 19902,
-      "sha256": "c53e609aeea860eff63223a9299dbc3e03e74dab4e08fb73c291dc581c890997"
+      "size_bytes": 31970,
+      "sha256": "c3817ff4926b59815bcbf06948b08f58dea83aa7908b628b0c5af1e0d39cc1cc"
     }
   ]
 }

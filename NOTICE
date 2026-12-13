@@ -1,0 +1,59 @@
+Gnomon (univ4-hook-guard)
+Copyright 2026 Heronian Research
+
+This repository is licensed under the Apache License, Version 2.0; the
+licence text is in the LICENSE file. The Heronian Research, Gnomon, and UniV4
+Hook Guard names and marks, including the Heronian Research house mark, are
+not covered by that licence.
+
+Uniswap is a trademark of Uniswap Labs. Heronian Research is not affiliated
+with or endorsed by Uniswap Labs.
+
+-----------------------------------------------------------------------------
+Third-Party Code and Notices
+-----------------------------------------------------------------------------
+
+Portions of foundry/src/UniV4ReferenceMath.sol (512-bit FullMath mulDivDown
+and mulDivUp, UnsafeMath.divRoundingUp verbatim in unsafeDivRoundingUp,
+TickMath, ProtocolFeeLibrary, SqrtPriceMath, SwapMath, BitMath, TickBitmap,
+and Hooks 14-bit permission checks) reproduce or adapt MIT-licensed Solidity
+library code from Uniswap/v4-core (v4.0.0, commit e50237c43811,
+src/libraries/). Pure-Python integer functions and constants in univ4_math.py
+and hook_safety.py implement those same MIT-licensed Uniswap/v4-core library
+algorithms and constants.
+
+In Uniswap/v4-core (v4.0.0, commit e50237c43811):
+- src/libraries/FullMath.sol credits Remco Bloemen under the MIT License
+  (https://xn--2-umb.com/21/muldiv).
+- src/libraries/BitMath.sol (mostSignificantBit and leastSignificantBit) is
+  derived from MIT-licensed Solady src/utils/LibBit.sol (Vectorized/solady,
+  commit 8200a70e8dc2, Copyright (c) 2022 Solady.), crediting adhusson
+  (https://blog.adhusson.com/cheap-find-first-set-evm/).
+
+The v4core Foundry differential test profile fetches Uniswap/v4-core at test
+time into an untracked temporary directory and removes it after testing.
+
+MIT License notices for Uniswap/v4-core (v4.0.0), Solady (LibBit.sol), and
+Remco Bloemen (FullMath.mulDiv):
+
+Copyright 2023 Universal Navigation Inc.
+Copyright (c) 2022 Solady.
+FullMath.mulDiv portion: Copyright Remco Bloemen (https://xn--2-umb.com/21/muldiv)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

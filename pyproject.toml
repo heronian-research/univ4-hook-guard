@@ -4,10 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "univ4-hook-guard"
-version = "0.2.2"
-description = "Zero-dependency Uniswap v4 & Unichain hook permission verifier, static callback security scanner, and 0-wei conservation checks of a SwapMath/PoolManager model, not yet compared with uniswap/v4-core."
+version = "0.2.3"
+description = "Zero-dependency Uniswap v4 & Unichain hook permission verifier, static Solidity callback scanner, and 0-wei conservation checks of our own PoolManager / SwapMath model in Python and Solidity, with differential tests of the Solidity model against uniswap/v4-core v4.0.0 at a pinned commit."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Apache-2.0" }
+classifiers = ["License :: OSI Approved :: Apache Software License"]
 keywords = ["uniswap-v4", "unichain", "hooks", "security", "formal-verification", "foundry", "defi"]
 dependencies = []
+
+[tool.setuptools]
+license-files = ["LICENSE", "NOTICE"]

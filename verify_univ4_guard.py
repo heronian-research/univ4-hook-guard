@@ -68,7 +68,27 @@ def gate1_ast_purity_audit(repo_dir: Path) -> dict[str, Any]:
                 root = node.module.split(".")[0]
                 if root in FORBIDDEN_NET_MODULES or root in FORBIDDEN_FLOAT_MODULES:
                     raise AssertionError(f"Forbidden import from {node.module} in {fn}")
-    return {"modules_checked": list(targets), "ast_nodes_inspected": checked_nodes, "floats": 0, "true_divisions": 0}
+    all_py = ("univ4_math.py", "hook_safety.py", "repo_quarantine.py", "verify_univ4_guard.py")
+    for fn in all_py:
+        t_all = ast.parse((repo_dir / fn).read_text(encoding="utf-8"), filename=fn)
+        for node in ast.walk(t_all):
+            if isinstance(node, ast.Assert):
+                raise AssertionError(f"Bare assert forbidden in {fn}:{getattr(node, 'lineno', 0)}")
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name.split(".")[0] in FORBIDDEN_NET_MODULES:
+                        raise AssertionError(f"Forbidden network import {alias.name} in {fn}")
+            if isinstance(node, ast.ImportFrom) and node.module:
+                if node.module.split(".")[0] in FORBIDDEN_NET_MODULES:
+                    raise AssertionError(f"Forbidden network import from {node.module} in {fn}")
+    return {
+        "modules_checked": list(targets),
+        "all_python_files_checked": list(all_py),
+        "ast_nodes_inspected": checked_nodes,
+        "floats": 0,
+        "true_divisions": 0,
+        "bare_assert_statements": 0,
+    }
 
 
 def gate2_swapmath_and_multitick_invariants() -> dict[str, Any]:
@@ -91,16 +111,22 @@ def gate2_swapmath_and_multitick_invariants() -> dict[str, Any]:
         True,
         sqrt_price_limit_x96=UniswapV4PoolTwin.get_sqrt_price_at_tick(-600),
     )
-    assert q["ticks_crossed"] == 1
-    assert q["amount_in_consumed"] == 5_000 * (10**18)
-    assert q["protocol_fee_amount"] + q["lp_fee_amount"] == q["total_fee_amount"]
-    assert q["amount_in_net_curve"] + q["total_fee_amount"] == q["amount_in_consumed"]
-    assert q["liquidity_after"] == 500_000 * (10**18)
+    if not (q["ticks_crossed"] == 1):
+        raise AssertionError('Check failed at verify_univ4_guard.py:114: q["ticks_crossed"] == 1')
+    if not (q["amount_in_consumed"] == 5_000 * (10**18)):
+        raise AssertionError('Check failed at verify_univ4_guard.py:115: q["amount_in_consumed"] == 5_000 * (10**18)')
+    if not (q["protocol_fee_amount"] + q["lp_fee_amount"] == q["total_fee_amount"]):
+        raise AssertionError('Check failed at verify_univ4_guard.py:116: q["protocol_fee_amount"] + q["lp_fee_amount"] == q["total_fee_amount"]')
+    if not (q["amount_in_net_curve"] + q["total_fee_amount"] == q["amount_in_consumed"]):
+        raise AssertionError('Check failed at verify_univ4_guard.py:117: q["amount_in_net_curve"] + q["total_fee_amount"] == q["amount_in_consumed"]')
+    if not (q["liquidity_after"] == 500_000 * (10**18)):
+        raise AssertionError('Check failed at verify_univ4_guard.py:118: q["liquidity_after"] == 500_000 * (10**18)')
 
     for _ in range(1024):
         tick_cur = rng.randint(-200_000, 200_000)
         sp_cur = UniswapV4PoolTwin.get_sqrt_price_at_tick(tick_cur)
-        assert UniswapV4PoolTwin.get_tick_at_sqrt_price(sp_cur) == tick_cur
+        if not (UniswapV4PoolTwin.get_tick_at_sqrt_price(sp_cur) == tick_cur):
+            raise AssertionError('Check failed at verify_univ4_guard.py:123: UniswapV4PoolTwin.get_tick_at_sqrt_price(sp_cur) == tick_cur')
 
         zfo = bool(rng.getrandbits(1))
         delta_ticks = rng.randint(1, 2400)
@@ -114,19 +140,24 @@ def gate2_swapmath_and_multitick_invariants() -> dict[str, Any]:
             sp_cur, sp_tgt, liq, -amt_in, fee
         )
         # Pool-favoring conservation laws
-        assert step_in + step_fee <= amt_in, "Consumed input exceeded specified input"
+        if not (step_in + step_fee <= amt_in):
+            raise AssertionError("Consumed input exceeded specified input")
         if zfo:
-            assert sp_tgt <= sp_next <= sp_cur
+            if not (sp_tgt <= sp_next <= sp_cur):
+                raise AssertionError('Check failed at verify_univ4_guard.py:139: sp_tgt <= sp_next <= sp_cur')
         else:
-            assert sp_cur <= sp_next <= sp_tgt
+            if not (sp_cur <= sp_next <= sp_tgt):
+                raise AssertionError('Check failed at verify_univ4_guard.py:141: sp_cur <= sp_next <= sp_tgt')
 
         # If amt_out > 0, exact-output for `step_out` must never Move price further than `sp_next`
         if step_out > 0 and sp_next != sp_tgt:
             sp_out_check, in_for_out, out_for_out, fee_for_out = UniswapV4PoolTwin.compute_swap_step(
                 sp_cur, sp_tgt, liq, step_out, fee
             )
-            assert out_for_out == step_out
-            assert in_for_out + fee_for_out <= step_in + step_fee + 2
+            if not (out_for_out == step_out):
+                raise AssertionError('Check failed at verify_univ4_guard.py:148: out_for_out == step_out')
+            if not (in_for_out + fee_for_out <= step_in + step_fee + 2):
+                raise AssertionError('Check failed at verify_univ4_guard.py:149: in_for_out + fee_for_out <= step_in + step_fee + 2')
         vectors += 1
 
     return {"vectors_verified": vectors, "multitick_conservation_ok": True}
@@ -145,16 +176,20 @@ def gate3_exhaustive_14bit_hook_lattice() -> dict[str, Any]:
             and (not ((mask & (1 << 1)) and not (mask & (1 << 10))))
             and (not ((mask & (1 << 0)) and not (mask & (1 << 8))))
         )
-        assert res["valid_on_v4_core"] is expected_valid, f"Mismatch at mask={mask:#06x}"
+        if not (res["valid_on_v4_core"] is expected_valid):
+            raise AssertionError(f"Mismatch at mask={mask:#06x}")
         if expected_valid:
             valid_count += 1
         else:
             invalid_orphan_count += 1
 
-    assert valid_count + invalid_orphan_count == 16_384
+    if not (valid_count + invalid_orphan_count == 16_384):
+        raise AssertionError('Check failed at verify_univ4_guard.py:174: valid_count + invalid_orphan_count == 16_384')
     # Exact combinatorics check: each of the 4 (parent, delta) pairs has 3 valid states out of 4 -> (3^4) * (2^6) = 81 * 64 = 5184!
-    assert valid_count == 5_184, f"Expected 5,184 valid masks, got {valid_count}"
-    assert invalid_orphan_count == 11_200, f"Expected 11,200 orphan-delta masks, got {invalid_orphan_count}"
+    if not (valid_count == 5_184):
+        raise AssertionError(f"Expected 5,184 valid masks, got {valid_count}")
+    if not (invalid_orphan_count == 11_200):
+        raise AssertionError(f"Expected 11,200 orphan-delta masks, got {invalid_orphan_count}")
 
     # Verify dynamic-fee & custom-delta pool gating
     obs_addr = "0x00000000000000000000000000000000000000c0"  # beforeSwap (0x80) | afterSwap (0x40)
@@ -164,7 +199,8 @@ def gate3_exhaustive_14bit_hook_lattice() -> dict[str, Any]:
         verified_observation_only=True,
         pinned_dynamic_lp_fee_pips=2500,
     )
-    assert cfg["is_dynamic_fee"] is True and cfg["effective_lp_fee_pips"] == 2500
+    if not (cfg["is_dynamic_fee"] is True and cfg["effective_lp_fee_pips"] == 2500):
+        raise AssertionError('Check failed at verify_univ4_guard.py:187: cfg["is_dynamic_fee"] is True and cfg["effective_lp_fee_pips"] == 2500')
 
     return {
         "masks_exhaustively_checked": 16_384,
@@ -200,7 +236,8 @@ def gate4_solidity_hook_static_scanner() -> dict[str, Any]:
     }
     """
     r_safe = hook_safety.scan_solidity_hook_source(safe_hook, expected_address_mask=0x00C0)
-    assert r_safe["safe"] is True and r_safe["declared_permissions_mask"] == 0x00C0
+    if not (r_safe["safe"] is True and r_safe["declared_permissions_mask"] == 0x00C0):
+        raise AssertionError('Check failed at verify_univ4_guard.py:223: r_safe["safe"] is True and r_safe["declared_permissions_mask"] == 0x00C0')
 
     vuln_hook = """
     pragma solidity 0.8.26;
@@ -224,10 +261,14 @@ def gate4_solidity_hook_static_scanner() -> dict[str, Any]:
     """
     r_vuln = hook_safety.scan_solidity_hook_source(vuln_hook, expected_address_mask=0x0088)
     rules = {f["rule"] for f in r_vuln["findings"]}
-    assert "MISSING_ONLY_POOL_MANAGER_GUARD" in rules
-    assert "UNAUTHENTICATED_UNLOCK_CALLBACK" in rules
-    assert "ORPHAN_RETURNS_DELTA_PERMISSION" in rules
-    assert "HOOK_ADDRESS_MASK_MISMATCH" in rules
+    if not ("MISSING_ONLY_POOL_MANAGER_GUARD" in rules):
+        raise AssertionError('Check failed at verify_univ4_guard.py:247: "MISSING_ONLY_POOL_MANAGER_GUARD" in rules')
+    if not ("UNAUTHENTICATED_UNLOCK_CALLBACK" in rules):
+        raise AssertionError('Check failed at verify_univ4_guard.py:248: "UNAUTHENTICATED_UNLOCK_CALLBACK" in rules')
+    if not ("ORPHAN_RETURNS_DELTA_PERMISSION" in rules):
+        raise AssertionError('Check failed at verify_univ4_guard.py:249: "ORPHAN_RETURNS_DELTA_PERMISSION" in rules')
+    if not ("HOOK_ADDRESS_MASK_MISMATCH" in rules):
+        raise AssertionError('Check failed at verify_univ4_guard.py:250: "HOOK_ADDRESS_MASK_MISMATCH" in rules')
 
     return {"safe_fixture_passed": True, "vulnerable_rules_caught": sorted(rules)}
 
@@ -235,9 +276,11 @@ def gate4_solidity_hook_static_scanner() -> dict[str, Any]:
 def gate5_quarantine_and_10_mutant_kills(repo_dir: Path) -> dict[str, Any]:
     """Run 6/6 supply-chain/Unicode quarantine mutants + 10/10 single-site math/hook semantic mutants."""
     q_res = repo_quarantine.run_quarantine_selftest()
-    assert q_res["ok"] is True and q_res["mutants_killed"] == "6/6"
+    if not (q_res["ok"] is True and q_res["mutants_killed"] == "6/6"):
+        raise AssertionError('Check failed at verify_univ4_guard.py:258: q_res["ok"] is True and q_res["mutants_killed"] == "6/6"')
     own_q = repo_quarantine.scan_untrusted_repo(repo_dir)
-    assert own_q["safe_to_compile"] is True, f"Self repo failed quarantine: {own_q}"
+    if not (own_q["safe_to_compile"] is True):
+        raise AssertionError(f"Self repo failed quarantine: {own_q}")
 
     mutants: list[tuple[str, str, str, str]] = [
         (
@@ -309,7 +352,8 @@ def gate5_quarantine_and_10_mutant_kills(repo_dir: Path) -> dict[str, Any]:
             for f in ("univ4_math.py", "hook_safety.py"):
                 shutil.copyfile(repo_dir / f, td / f)
             src_txt = (td / rel_file).read_text(encoding="utf-8")
-            assert target_s in src_txt, f"Mutant target missing for {m_name}"
+            if not (target_s in src_txt):
+                raise AssertionError(f"Mutant target missing for {m_name}")
             (td / rel_file).write_text(src_txt.replace(target_s, repl_s, 1), encoding="utf-8")
 
             probe_lines = [
@@ -328,23 +372,23 @@ def gate5_quarantine_and_10_mutant_kills(repo_dir: Path) -> dict[str, Any]:
                 "v.gate2_swapmath_and_multitick_invariants()",
                 "v.gate3_exhaustive_14bit_hook_lattice()",
                 "v.gate4_solidity_hook_static_scanner()",
-                "assert univ4_math.UniswapV4PoolTwin.mul_div_up(1, 1, 3) == 1",
-                "assert univ4_math.UniswapV4PoolTwin.get_amount0_delta(1<<96, (1<<96)+7, 10, True) > univ4_math.UniswapV4PoolTwin.get_amount0_delta(1<<96, (1<<96)+7, 10, False)",
-                "assert univ4_math.UniswapV4PoolTwin.compute_effective_swap_fee_pips(1000, 1000000) == 1000000",
+                "if univ4_math.UniswapV4PoolTwin.mul_div_up(1, 1, 3) != 1: raise AssertionError('mul_div_up')",
+                "if not (univ4_math.UniswapV4PoolTwin.get_amount0_delta(1<<96, (1<<96)+7, 10, True) > univ4_math.UniswapV4PoolTwin.get_amount0_delta(1<<96, (1<<96)+7, 10, False)): raise AssertionError('amount0_delta')",
+                "if univ4_math.UniswapV4PoolTwin.compute_effective_swap_fee_pips(1000, 1000000) != 1000000: raise AssertionError('swap_fee')",
                 "_, _, _, f_exact = univ4_math.UniswapV4PoolTwin.compute_swap_step_exact_in((1<<96)+1000, 1<<96, 10**18, 10**18, 3000)",
-                "assert f_exact > 0",
+                "if not (f_exact > 0): raise AssertionError('f_exact')",
                 "bad_called = False",
                 "try:",
                 "    hook_safety.validate_pool_hook_and_fee_config(lp_fee_pips=3000, hook_address='0x0000000000000000000000000000000000000088', verified_observation_only=True)",
                 "except univ4_math.UniV4IntegrityError:",
                 "    bad_called = True",
-                "assert bad_called",
+                "if not bad_called: raise AssertionError('bad_called')",
                 "bad_dyn = False",
                 "try:",
                 "    hook_safety.validate_pool_hook_and_fee_config(lp_fee_pips=0x800000, hook_address='0x00000000000000000000000000000000000000c0', verified_observation_only=True)",
                 "except univ4_math.UniV4IntegrityError:",
                 "    bad_dyn = True",
-                "assert bad_dyn",
+                "if not bad_dyn: raise AssertionError('bad_dyn')",
             ]
             probe_fp = td / "_probe.py"
             probe_fp.write_text("\n".join(probe_lines) + "\n", encoding="utf-8")
@@ -377,7 +421,7 @@ def build_manifest(repo_dir: Path, summary: dict[str, Any]) -> dict[str, Any]:
     tree_sha = hashlib.sha256(json.dumps(entries, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
     return {
         "schema": "univ4_hook_guard.ready.v1",
-        "version": "0.2.2",
+        "version": "0.2.3",
         "license": "Apache-2.0",
         "platform_verified": f"{platform.platform()} | Python {platform.python_version()}",
         "summary": summary,
@@ -387,17 +431,170 @@ def build_manifest(repo_dir: Path, summary: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+CANONICAL_APACHE2_LICENSE_BYTES = 11_358
+CANONICAL_APACHE2_LICENSE_SHA256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+
+
+def verify_canonical_license_and_notice(repo_dir: Path) -> dict[str, Any]:
+    """Pin canonical ASF Apache-2.0 LICENSE (11,358 B, LF, real file) and root NOTICE (brand kit sec. 6)."""
+    lic_fp = repo_dir / "LICENSE"
+    if lic_fp.is_symlink() or not lic_fp.is_file():
+        raise AssertionError("LICENSE missing or symlink")
+    lic_raw = lic_fp.read_bytes()
+    if b"\r" in lic_raw:
+        raise AssertionError("LICENSE must use LF line endings")
+    lic_sha = hashlib.sha256(lic_raw).hexdigest()
+    if len(lic_raw) != CANONICAL_APACHE2_LICENSE_BYTES or lic_sha != CANONICAL_APACHE2_LICENSE_SHA256:
+        raise AssertionError(
+            f"LICENSE SHA-256 mismatch: expected canonical 11,358-byte ASF Apache-2.0 "
+            f"({CANONICAL_APACHE2_LICENSE_SHA256}), got {len(lic_raw)} B ({lic_sha})"
+        )
+    notice_fp = repo_dir / "NOTICE"
+    if notice_fp.is_symlink() or not notice_fp.is_file():
+        raise AssertionError("NOTICE missing or symlink")
+    notice_raw = notice_fp.read_bytes()
+    if b"\r" in notice_raw or not notice_raw.strip():
+        raise AssertionError("NOTICE must be a non-empty LF UTF-8 file")
+    notice_txt = notice_raw.decode("utf-8")
+    for req_tok in (
+        "Copyright 2026 Heronian Research",
+        "Apache License, Version 2.0",
+        "Copyright 2023 Universal Navigation Inc.",
+        "Copyright (c) 2022 Solady.",
+        "Remco Bloemen",
+        "Permission is hereby granted, free of charge",
+    ):
+        if req_tok not in notice_txt:
+            raise AssertionError(f"NOTICE missing required attribution: {req_tok}")
+    if "v3-core" in notice_txt:
+        raise AssertionError("NOTICE must not attribute GPL/unlicensed v3-core BitMath as MIT")
+    return {
+        "license_bytes": len(lic_raw),
+        "license_sha256": lic_sha,
+        "notice_bytes": len(notice_raw),
+        "notice_sha256": hashlib.sha256(notice_raw).hexdigest(),
+    }
+
+
+def gate6_license_and_opt_tamper_kills(repo_dir: Path) -> dict[str, Any]:
+    """Verify tampered trees fail under both normal python and python -O with exact printed failure reasons."""
+    lic_info = verify_canonical_license_and_notice(repo_dir)
+    if os.environ.get("_U4_TAMPER_CHILD") == "1":
+        return {**lic_info, "tamper_cases_verified": 0, "child_guard": True}
+
+    import subprocess
+
+    td = Path(tempfile.mkdtemp(prefix="u4_tamper_opt_"))
+    try:
+        seed_files = (
+            "LICENSE",
+            "NOTICE",
+            "README.md",
+            "univ4_math.py",
+            "hook_safety.py",
+            "repo_quarantine.py",
+            "verify_univ4_guard.py",
+        )
+        for fn in seed_files:
+            shutil.copyfile(repo_dir / fn, td / fn)
+        base_ready = build_manifest(td, {"gates_passed": 6, "gates_total": 6})
+        (td / "Ready.json").write_text(json.dumps(base_ready, indent=2) + "\n", encoding="utf-8")
+        if verify_seal(td)["status"] != "SEAL_VERIFIED":
+            raise AssertionError("Baseline mini seal verification failed")
+
+        script_fp = str(repo_dir / "verify_univ4_guard.py")
+        child_env = {**os.environ, "_U4_TAMPER_CHILD": "1", "PYTHONDONTWRITEBYTECODE": "1"}
+        checked: dict[str, bool] = {}
+
+        def _check_case(case_name: str, expected_reason: str) -> None:
+            for opt in (False, True):
+                lbl = "opt_O" if opt else "normal"
+                cmd = [sys.executable]
+                if opt:
+                    cmd.append("-O")
+                cmd.extend(["-I", "-B", "-X", "utf8", script_fp, "--root", str(td)])
+                proc = subprocess.run(cmd, capture_output=True, text=True, env=child_env, timeout=30)
+                out_txt = (proc.stdout + "\n" + proc.stderr).strip()
+                if proc.returncode == 0:
+                    raise AssertionError(f"Tamper case {case_name} ({lbl}) unexpectedly passed (rc=0): {out_txt}")
+                lines_json = [ln for ln in out_txt.splitlines() if ln.strip().startswith("{")]
+                if not lines_json:
+                    raise AssertionError(f"Tamper case {case_name} ({lbl}) printed no JSON reason: {out_txt}")
+                doc = json.loads(lines_json[-1])
+                err_msg = str(doc.get("error", ""))
+                if doc.get("status") != "SEAL_OR_AUDIT_FAILED" or expected_reason not in err_msg:
+                    raise AssertionError(
+                        f"Tamper case {case_name} ({lbl}) wrong reason: expected {expected_reason!r}, got {doc!r}"
+                    )
+                checked[f"{case_name}_{lbl}"] = True
+
+        # Case 1: 1-byte content tamper in README.md (same file size -> isolates SHA-256 check)
+        orig_rm = (td / "README.md").read_bytes()
+        if orig_rm[:1] != b"#":
+            raise AssertionError("Expected README.md to start with '#'")
+        (td / "README.md").write_bytes(b"!" + orig_rm[1:])
+        _check_case("tampered_readme_sha", "SHA-256 mismatch on README.md")
+        (td / "README.md").write_bytes(orig_rm)
+
+        # Case 2: Unlisted extra file injected into tree
+        extra = td / "unlisted_probe.txt"
+        extra.write_bytes(b"probe\n")
+        _check_case("unlisted_file", "Unlisted file in package: unlisted_probe.txt")
+        extra.unlink()
+
+        # Case 3: Corrupted manifest_tree_sha256 in Ready.json
+        bad_tree_ready = dict(base_ready, manifest_tree_sha256="0" * 64)
+        (td / "Ready.json").write_text(json.dumps(bad_tree_ready, indent=2) + "\n", encoding="utf-8")
+        _check_case("corrupt_tree_sha", "Tree SHA-256 mismatch")
+
+        # Case 4: Non-canonical LICENSE even when Ready.json is re-sealed around the altered LICENSE
+        orig_lic = (td / "LICENSE").read_bytes()
+        (td / "LICENSE").write_bytes(b"Apache License Version 2.0 (abridged)\n")
+        forged_ready = build_manifest(td, {"gates_passed": 6, "gates_total": 6})
+        (td / "Ready.json").write_text(json.dumps(forged_ready, indent=2) + "\n", encoding="utf-8")
+        _check_case("noncanonical_license", "LICENSE SHA-256 mismatch")
+        (td / "LICENSE").write_bytes(orig_lic)
+        (td / "Ready.json").write_text(json.dumps(base_ready, indent=2) + "\n", encoding="utf-8")
+
+        if len(checked) != 8 or not all(checked.values()):
+            raise AssertionError(f"Incomplete tamper matrix: {checked}")
+        return {**lic_info, "tamper_cases_verified_normal_and_opt": 4, "subprocesses_verified": len(checked)}
+    finally:
+        shutil.rmtree(td, ignore_errors=True)
+
+
 def verify_seal(repo_dir: Path) -> dict[str, Any]:
     ready_fp = repo_dir / "Ready.json"
-    assert ready_fp.is_file(), "Ready.json missing"
+    if not ready_fp.is_file():
+        raise AssertionError("Ready.json missing")
     ready = json.loads(ready_fp.read_text(encoding="utf-8"))
-    rebuilt = build_manifest(repo_dir, ready["summary"])
-    assert rebuilt["file_count_excluding_ready_json"] == ready["file_count_excluding_ready_json"], "File count mismatch"
-    assert rebuilt["manifest_tree_sha256"] == ready["manifest_tree_sha256"], "Tree SHA-256 mismatch"
+    if not isinstance(ready, dict) or not isinstance(ready.get("files"), list):
+        raise AssertionError("Malformed Ready.json structure")
+    recorded = {entry["relpath"]: entry for entry in ready["files"]}
+    if len(recorded) != len(ready["files"]):
+        raise AssertionError("Duplicate relpath entries in Ready.json")
+    rebuilt = build_manifest(repo_dir, ready.get("summary", {}))
+    actual = {entry["relpath"]: entry for entry in rebuilt["files"]}
+    for rel, entry in actual.items():
+        if rel not in recorded:
+            raise AssertionError(f"Unlisted file in package: {rel}")
+        if entry["size_bytes"] != recorded[rel]["size_bytes"]:
+            raise AssertionError(f"Size mismatch on {rel}")
+        if entry["sha256"] != recorded[rel]["sha256"]:
+            raise AssertionError(f"SHA-256 mismatch on {rel}")
+    missing = sorted(set(recorded) - set(actual))
+    if missing:
+        raise AssertionError(f"Missing sealed files: {missing}")
+    if rebuilt["file_count_excluding_ready_json"] != ready.get("file_count_excluding_ready_json"):
+        raise AssertionError("File count mismatch")
+    if rebuilt["manifest_tree_sha256"] != ready.get("manifest_tree_sha256"):
+        raise AssertionError("Tree SHA-256 mismatch")
+    lic_info = verify_canonical_license_and_notice(repo_dir)
     return {
         "status": "SEAL_VERIFIED",
         "verified_files": rebuilt["file_count_excluding_ready_json"],
         "manifest_tree_sha256": rebuilt["manifest_tree_sha256"],
+        "license_sha256": lic_info["license_sha256"],
     }
 
 
@@ -408,35 +605,42 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     repo_dir = Path(args.root).resolve()
-    pre_seal = None if args.rebuild_and_seal else verify_seal(repo_dir)
+    try:
+        pre_seal = None if args.rebuild_and_seal else verify_seal(repo_dir)
 
-    g1 = gate1_ast_purity_audit(repo_dir)
-    g2 = gate2_swapmath_and_multitick_invariants()
-    g3 = gate3_exhaustive_14bit_hook_lattice()
-    g4 = gate4_solidity_hook_static_scanner()
-    g5 = gate5_quarantine_and_10_mutant_kills(repo_dir)
+        g1 = gate1_ast_purity_audit(repo_dir)
+        g2 = gate2_swapmath_and_multitick_invariants()
+        g3 = gate3_exhaustive_14bit_hook_lattice()
+        g4 = gate4_solidity_hook_static_scanner()
+        g5 = gate5_quarantine_and_10_mutant_kills(repo_dir)
+        g6 = gate6_license_and_opt_tamper_kills(repo_dir)
 
-    summary = {
-        "gates_passed": 6,
-        "gates_total": 6,
-        "gate1_ast_purity": g1,
-        "gate2_swapmath_multitick": g2,
-        "gate3_hook_14bit_lattice": g3,
-        "gate4_solidity_hook_scanner": g4,
-        "gate5_mutation_kills": g5,
-    }
+        summary = {
+            "gates_passed": 6,
+            "gates_total": 6,
+            "gate1_ast_purity": g1,
+            "gate2_swapmath_multitick": g2,
+            "gate3_hook_14bit_lattice": g3,
+            "gate4_solidity_hook_scanner": g4,
+            "gate5_mutation_kills": g5,
+            "gate6_license_and_opt_tamper": g6,
+        }
 
-    if args.rebuild_and_seal:
-        ready = build_manifest(repo_dir, summary)
-        (repo_dir / "Ready.json").write_text(json.dumps(ready, indent=2) + "\n", encoding="utf-8")
-        post = verify_seal(repo_dir)
-        print(json.dumps({"status": "UNIV4_GUARD_BUILT_AND_SEALED", **post, "summary": summary}, indent=2))
+        if args.rebuild_and_seal:
+            ready_txt = json.dumps(build_manifest(repo_dir, summary), indent=2) + "\n"
+            (repo_dir / "Ready.json").write_bytes(ready_txt.replace("\n", "\r\n").encode("utf-8"))
+            post = verify_seal(repo_dir)
+            print(json.dumps({**post, "status": "UNIV4_GUARD_BUILT_AND_SEALED", "summary": summary}, indent=2))
+            return 0
+
+        post_seal = verify_seal(repo_dir)
+        if pre_seal != post_seal:
+            raise AssertionError("Seal mutated during read-only verification")
+        print(json.dumps({**post_seal, "status": "UNIV4_GUARD_READONLY_VERIFIED", "summary": summary}, indent=2))
         return 0
-
-    post_seal = verify_seal(repo_dir)
-    assert pre_seal == post_seal, "Seal mutated during read-only verification"
-    print(json.dumps({"status": "UNIV4_GUARD_READONLY_VERIFIED", **post_seal, "summary": summary}, indent=2))
-    return 0
+    except AssertionError as exc:
+        print(json.dumps({"status": "SEAL_OR_AUDIT_FAILED", "error": str(exc)}, sort_keys=True))
+        return 2
 
 
 if __name__ == "__main__":

@@ -1,9 +1,15 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: Apache-2.0 AND MIT
 pragma solidity 0.8.26;
 
 /// @title UniV4ReferenceMath
 /// @notice Standalone 256-bit Solidity reference for Uniswap v4 FullMath, TickMath, SqrtPriceMath,
 ///         ProtocolFeeLibrary, SwapMath, 256-bit TickBitmap multi-tick swap traversal, and 14-bit Hook masks.
+/// @dev Original multi-tick quote harness, bitmap word builder, and scaffolding: Copyright 2026 Heronian Research
+///      (Apache-2.0). Adapted and reproduced Uniswap v4 library constants and functions marked below: Copyright 2023
+///      Universal Navigation Inc., licensed under the MIT License (Uniswap/v4-core v4.0.0, commit e50237c43811,
+///      src/libraries/), with mulDivDown crediting Remco Bloemen under the MIT License
+///      (https://xn--2-umb.com/21/muldiv) and BitMath derived from Solady LibBit.sol (Copyright (c) 2022 Solady,
+///      MIT License). See NOTICE in the repository root for the full MIT permission text.
 contract UniV4ReferenceMath {
     error FullMathMulDivFailed();
     error InvalidTick(int24 tick);
@@ -21,6 +27,7 @@ contract UniV4ReferenceMath {
     error BalanceDeltaOverflow(uint256 amountInConsumed, uint256 amountOut);
 
 
+    // Constants adapted from Uniswap/v4-core FixedPoint96, TickMath, ProtocolFeeLibrary, and SwapMath (MIT License)
     uint256 internal constant Q96 = 1 << 96;
     int24 internal constant MIN_TICK = -887272;
     int24 internal constant MAX_TICK = 887272;
@@ -73,6 +80,8 @@ contract UniV4ReferenceMath {
     // 1. Canonical 512-bit FullMath (mulDivDown / mulDivUp) & UnsafeMath
     // =========================================================================
 
+    /// @dev Adapted from Uniswap/v4-core src/libraries/FullMath.sol (mulDiv, MIT License;
+    ///      credit to Remco Bloemen under MIT license https://xn--2-umb.com/21/muldiv).
     function mulDivDown(uint256 a, uint256 b, uint256 denominator) public pure returns (uint256 result) {
         unchecked {
             uint256 prod0;
@@ -121,6 +130,7 @@ contract UniV4ReferenceMath {
         }
     }
 
+    /// @dev Adapted from Uniswap/v4-core src/libraries/FullMath.sol (mulDivRoundingUp, MIT License).
     function mulDivUp(uint256 a, uint256 b, uint256 denominator) public pure returns (uint256 result) {
         unchecked {
             result = mulDivDown(a, b, denominator);
@@ -131,7 +141,8 @@ contract UniV4ReferenceMath {
         }
     }
 
-    /// @dev Matches uniswap/v4-core UnsafeMath.divRoundingUp verbatim (EVM div(x, 0) == 0, mod(x, 0) == 0).
+    /// @dev Reproduced verbatim from Uniswap/v4-core src/libraries/UnsafeMath.sol (divRoundingUp, MIT License;
+    ///      EVM div(x, 0) == 0, mod(x, 0) == 0).
     function unsafeDivRoundingUp(uint256 x, uint256 y) internal pure returns (uint256 z) {
         assembly ("memory-safe") {
             z := add(div(x, y), gt(mod(x, y), 0))
@@ -143,40 +154,51 @@ contract UniV4ReferenceMath {
     // 4. Uniswap v4 TickMath, ProtocolFeeLibrary, SqrtPriceMath & SwapMath
     // =========================================================================
 
+    /// @dev Adapted from Uniswap/v4-core v4.0.0 src/libraries/TickMath.sol (getSqrtPriceAtTick, MIT License).
     function getSqrtPriceAtTick(int24 tick) public pure returns (uint160 sqrtPriceX96) {
         unchecked {
-            uint256 absTick = tick < 0 ? uint256(-int256(tick)) : uint256(int256(tick));
+            uint256 absTick;
+            assembly ("memory-safe") {
+                tick := signextend(2, tick)
+                let mask := sar(255, tick)
+                absTick := xor(mask, add(mask, tick))
+            }
+
             if (absTick > uint256(int256(MAX_TICK))) revert InvalidTick(tick);
 
-            uint256 ratio = absTick & 0x1 != 0
-                ? 0xfffcb933bd6fad37aa2d162d1a594001
-                : 0x100000000000000000000000000000000;
-            if (absTick & 0x2 != 0) ratio = (ratio * 0xfff97272373d413259a46990580e213a) >> 128;
-            if (absTick & 0x4 != 0) ratio = (ratio * 0xfff2e50f5f656932ef12357cf3c7fdcc) >> 128;
-            if (absTick & 0x8 != 0) ratio = (ratio * 0xffe5caca7e10e4e61c3624eaa0941cd0) >> 128;
-            if (absTick & 0x10 != 0) ratio = (ratio * 0xffcb9843d60f6159c9db58835c926644) >> 128;
-            if (absTick & 0x20 != 0) ratio = (ratio * 0xff973b41fa98c081472e6896dfb254c0) >> 128;
-            if (absTick & 0x40 != 0) ratio = (ratio * 0xff2ea16466c96a3843ec78b326b52861) >> 128;
-            if (absTick & 0x80 != 0) ratio = (ratio * 0xfe5dee046a99a2a811c461f1969c3053) >> 128;
-            if (absTick & 0x100 != 0) ratio = (ratio * 0xfcbe86c7900a88aedcffc83b479aa3a4) >> 128;
-            if (absTick & 0x200 != 0) ratio = (ratio * 0xf987a7253ac413176f2b074cf7815e54) >> 128;
-            if (absTick & 0x400 != 0) ratio = (ratio * 0xf3392b0822b70005940c7a398e4b70f3) >> 128;
-            if (absTick & 0x800 != 0) ratio = (ratio * 0xe7159475a2c29b7443b29c7fa6e889d9) >> 128;
-            if (absTick & 0x1000 != 0) ratio = (ratio * 0xd097f3bdfd2022b8845ad8f792aa5825) >> 128;
-            if (absTick & 0x2000 != 0) ratio = (ratio * 0xa9f746462d870fdf8a65dc1f90e061e5) >> 128;
-            if (absTick & 0x4000 != 0) ratio = (ratio * 0x70d869a156d2a1b890bb3df62baf32f7) >> 128;
-            if (absTick & 0x8000 != 0) ratio = (ratio * 0x31be135f97d08fd981231505542fcfa6) >> 128;
-            if (absTick & 0x10000 != 0) ratio = (ratio * 0x9aa508b5b7a84e1c677de54f3e99bc9) >> 128;
-            if (absTick & 0x20000 != 0) ratio = (ratio * 0x5d6af8dedb81196699c329225ee604) >> 128;
-            if (absTick & 0x40000 != 0) ratio = (ratio * 0x2216e584f5fa1ea926041bedfe98) >> 128;
-            if (absTick & 0x80000 != 0) ratio = (ratio * 0x48a170391f7dc42444e8fa2) >> 128;
+            uint256 price;
+            assembly ("memory-safe") {
+                price := xor(shl(128, 1), mul(xor(shl(128, 1), 0xfffcb933bd6fad37aa2d162d1a594001), and(absTick, 0x1)))
+            }
+            if (absTick & 0x2 != 0) price = (price * 0xfff97272373d413259a46990580e213a) >> 128;
+            if (absTick & 0x4 != 0) price = (price * 0xfff2e50f5f656932ef12357cf3c7fdcc) >> 128;
+            if (absTick & 0x8 != 0) price = (price * 0xffe5caca7e10e4e61c3624eaa0941cd0) >> 128;
+            if (absTick & 0x10 != 0) price = (price * 0xffcb9843d60f6159c9db58835c926644) >> 128;
+            if (absTick & 0x20 != 0) price = (price * 0xff973b41fa98c081472e6896dfb254c0) >> 128;
+            if (absTick & 0x40 != 0) price = (price * 0xff2ea16466c96a3843ec78b326b52861) >> 128;
+            if (absTick & 0x80 != 0) price = (price * 0xfe5dee046a99a2a811c461f1969c3053) >> 128;
+            if (absTick & 0x100 != 0) price = (price * 0xfcbe86c7900a88aedcffc83b479aa3a4) >> 128;
+            if (absTick & 0x200 != 0) price = (price * 0xf987a7253ac413176f2b074cf7815e54) >> 128;
+            if (absTick & 0x400 != 0) price = (price * 0xf3392b0822b70005940c7a398e4b70f3) >> 128;
+            if (absTick & 0x800 != 0) price = (price * 0xe7159475a2c29b7443b29c7fa6e889d9) >> 128;
+            if (absTick & 0x1000 != 0) price = (price * 0xd097f3bdfd2022b8845ad8f792aa5825) >> 128;
+            if (absTick & 0x2000 != 0) price = (price * 0xa9f746462d870fdf8a65dc1f90e061e5) >> 128;
+            if (absTick & 0x4000 != 0) price = (price * 0x70d869a156d2a1b890bb3df62baf32f7) >> 128;
+            if (absTick & 0x8000 != 0) price = (price * 0x31be135f97d08fd981231505542fcfa6) >> 128;
+            if (absTick & 0x10000 != 0) price = (price * 0x9aa508b5b7a84e1c677de54f3e99bc9) >> 128;
+            if (absTick & 0x20000 != 0) price = (price * 0x5d6af8dedb81196699c329225ee604) >> 128;
+            if (absTick & 0x40000 != 0) price = (price * 0x2216e584f5fa1ea926041bedfe98) >> 128;
+            if (absTick & 0x80000 != 0) price = (price * 0x48a170391f7dc42444e8fa2) >> 128;
 
-            if (tick > 0) ratio = type(uint256).max / ratio;
-
-            sqrtPriceX96 = uint160((ratio >> 32) + (ratio % (1 << 32) == 0 ? 0 : 1));
+            assembly ("memory-safe") {
+                if sgt(tick, 0) { price := div(not(0), price) }
+                sqrtPriceX96 := shr(32, add(price, sub(shl(32, 1), 1)))
+            }
         }
     }
 
+    /// @dev Adapted bounds for Uniswap/v4-core src/libraries/TickMath.sol (getTickAtSqrtPrice, MIT License),
+    ///      implemented via binary search over getSqrtPriceAtTick.
     function getTickAtSqrtPrice(uint160 sqrtPriceX96) public pure returns (int24 tick) {
         if (sqrtPriceX96 < MIN_SQRT_PRICE || sqrtPriceX96 >= MAX_SQRT_PRICE) {
             revert InvalidSqrtPrice(sqrtPriceX96);
@@ -194,12 +216,14 @@ contract UniV4ReferenceMath {
         tick = int24(lo);
     }
 
+    /// @dev Adapted from Uniswap/v4-core src/libraries/ProtocolFeeLibrary.sol (calculateSwapFee, MIT License).
     function calculateSwapFee(uint16 protocolFeePips, uint24 lpFeePips) public pure returns (uint24) {
         if (protocolFeePips > MAX_PROTOCOL_FEE || lpFeePips > MAX_SWAP_FEE) revert InvalidFee(lpFeePips);
         uint256 numerator = uint256(protocolFeePips) * uint256(lpFeePips);
         return uint24(uint256(protocolFeePips) + uint256(lpFeePips) - (numerator / MAX_SWAP_FEE));
     }
 
+    /// @dev Adapted from Uniswap/v4-core src/libraries/SqrtPriceMath.sol (next sqrt price from amount0 rounding up, MIT License).
     function getNextSqrtPriceFromAmount0RoundingUp(
         uint160 sqrtPX96,
         uint128 liquidity,
@@ -233,6 +257,7 @@ contract UniV4ReferenceMath {
         }
     }
 
+    /// @dev Adapted from Uniswap/v4-core src/libraries/SqrtPriceMath.sol (next sqrt price from amount1 rounding down, MIT License).
     function getNextSqrtPriceFromAmount1RoundingDown(
         uint160 sqrtPX96,
         uint128 liquidity,
@@ -257,6 +282,7 @@ contract UniV4ReferenceMath {
         }
     }
 
+    /// @dev Adapted from Uniswap/v4-core src/libraries/SqrtPriceMath.sol (getNextSqrtPriceFromInput, MIT License).
     function getNextSqrtPriceFromInput(
         uint160 sqrtPX96,
         uint128 liquidity,
@@ -269,6 +295,7 @@ contract UniV4ReferenceMath {
             : getNextSqrtPriceFromAmount1RoundingDown(sqrtPX96, liquidity, amountIn, true);
     }
 
+    /// @dev Adapted from Uniswap/v4-core src/libraries/SqrtPriceMath.sol (getNextSqrtPriceFromOutput, MIT License).
     function getNextSqrtPriceFromOutput(
         uint160 sqrtPX96,
         uint128 liquidity,
@@ -281,6 +308,7 @@ contract UniV4ReferenceMath {
             : getNextSqrtPriceFromAmount0RoundingUp(sqrtPX96, liquidity, amountOut, false);
     }
 
+    /// @dev Adapted from Uniswap/v4-core src/libraries/SqrtPriceMath.sol (getAmount0Delta, MIT License).
     function getAmount0Delta(
         uint160 sqrtPriceAX96,
         uint160 sqrtPriceBX96,
@@ -300,6 +328,7 @@ contract UniV4ReferenceMath {
         }
     }
 
+    /// @dev Adapted from Uniswap/v4-core src/libraries/SqrtPriceMath.sol (getAmount1Delta, MIT License).
     function getAmount1Delta(
         uint160 sqrtPriceAX96,
         uint160 sqrtPriceBX96,
@@ -315,6 +344,7 @@ contract UniV4ReferenceMath {
         }
     }
 
+    /// @dev Exact-input branch adapted from Uniswap/v4-core src/libraries/SwapMath.sol (computeSwapStep, MIT License).
     function computeSwapStepExactIn(
         uint160 sqrtPriceCurrentX96,
         uint160 sqrtPriceTargetX96,
@@ -357,6 +387,7 @@ contract UniV4ReferenceMath {
             : getAmount0Delta(sqrtPriceCurrentX96, sqrtPriceNextX96, liquidity, false);
     }
 
+    /// @dev Adapted from Uniswap/v4-core src/libraries/SwapMath.sol (computeSwapStep, MIT License).
     function computeSwapStep(
         uint160 sqrtPriceCurrentX96,
         uint160 sqrtPriceTargetX96,
@@ -403,35 +434,39 @@ contract UniV4ReferenceMath {
         uint256 mask;
     }
 
+    /// @dev Adapted from Uniswap/v4-core v4.0.0 src/libraries/BitMath.sol (mostSignificantBit, MIT License;
+    ///      derived from Vectorized/solady src/utils/LibBit.sol commit 8200a70e8dc2, Copyright (c) 2022 Solady, MIT License).
     function mostSignificantBit(uint256 x) public pure returns (uint8 r) {
-        require(x > 0, "BitMath: zero");
-        unchecked {
-            if (x >= 0x100000000000000000000000000000000) { x >>= 128; r += 128; }
-            if (x >= 0x10000000000000000) { x >>= 64; r += 64; }
-            if (x >= 0x100000000) { x >>= 32; r += 32; }
-            if (x >= 0x10000) { x >>= 16; r += 16; }
-            if (x >= 0x100) { x >>= 8; r += 8; }
-            if (x >= 0x10) { x >>= 4; r += 4; }
-            if (x >= 0x4) { x >>= 2; r += 2; }
-            if (x >= 0x2) r += 1;
+        require(x > 0);
+
+        assembly ("memory-safe") {
+            r := shl(7, lt(0xffffffffffffffffffffffffffffffff, x))
+            r := or(r, shl(6, lt(0xffffffffffffffff, shr(r, x))))
+            r := or(r, shl(5, lt(0xffffffff, shr(r, x))))
+            r := or(r, shl(4, lt(0xffff, shr(r, x))))
+            r := or(r, shl(3, lt(0xff, shr(r, x))))
+            r := or(r, byte(and(0x1f, shr(shr(r, x), 0x8421084210842108cc6318c6db6d54be)),
+                0x0706060506020500060203020504000106050205030304010505030400000000))
         }
     }
 
+    /// @dev Adapted from Uniswap/v4-core v4.0.0 src/libraries/BitMath.sol (leastSignificantBit, MIT License;
+    ///      derived from Vectorized/solady src/utils/LibBit.sol commit 8200a70e8dc2, Copyright (c) 2022 Solady, MIT License,
+    ///      with De Bruijn upper-bit lookup credited to adhusson https://blog.adhusson.com/cheap-find-first-set-evm/).
     function leastSignificantBit(uint256 x) public pure returns (uint8 r) {
-        require(x > 0, "BitMath: zero");
-        unchecked {
-            r = 255;
-            if (x & type(uint128).max > 0) { r -= 128; } else { x >>= 128; }
-            if (x & type(uint64).max > 0) { r -= 64; } else { x >>= 64; }
-            if (x & type(uint32).max > 0) { r -= 32; } else { x >>= 32; }
-            if (x & type(uint16).max > 0) { r -= 16; } else { x >>= 16; }
-            if (x & type(uint8).max > 0) { r -= 8; } else { x >>= 8; }
-            if (x & 0xf > 0) { r -= 4; } else { x >>= 4; }
-            if (x & 0x3 > 0) { r -= 2; } else { x >>= 2; }
-            if (x & 0x1 > 0) r -= 1;
+        require(x > 0);
+
+        assembly ("memory-safe") {
+            x := and(x, sub(0, x))
+            r := shl(5, shr(252, shl(shl(2, shr(250, mul(x,
+                0xb6db6db6ddddddddd34d34d349249249210842108c6318c639ce739cffffffff))),
+                0x8040405543005266443200005020610674053026020000107506200176117077)))
+            r := or(r, byte(and(div(0xd76453e0, shr(r, x)), 0x1f),
+                0x001f0d1e100c1d070f090b19131c1706010e11080a1a141802121b1503160405))
         }
     }
 
+    /// @dev Adapted from Uniswap/v4-core src/libraries/TickBitmap.sol (compress, MIT License).
     function _compress(int24 tick, int24 tickSpacing) internal pure returns (int24 compressed) {
         compressed = tick / tickSpacing;
         if (tick < 0 && (tick % tickSpacing != 0)) {
@@ -441,6 +476,7 @@ contract UniV4ReferenceMath {
         }
     }
 
+    /// @dev Adapted from Uniswap/v4-core src/libraries/TickBitmap.sol (position, MIT License).
     function _position(int24 compressed) internal pure returns (int16 wordPos, uint8 bitPos) {
         assembly {
             wordPos := sar(8, signextend(2, compressed))
@@ -499,6 +535,8 @@ contract UniV4ReferenceMath {
         return 0;
     }
 
+    /// @dev Adapted from Uniswap/v4-core src/libraries/TickBitmap.sol (nextInitializedTickWithinOneWord, MIT License)
+    ///      over an in-memory BitmapWord[] array.
     function _nextInitializedTickWithinOneWord(
         BitmapWord[] memory words,
         int24 tick,
@@ -696,6 +734,7 @@ contract UniV4ReferenceMath {
 
 
     /// @notice Canonical Uniswap v4 Hooks.validateHookPermissions 14-bit orphan-delta check.
+    /// @dev Adapted from Uniswap/v4-core src/libraries/Hooks.sol (validateHookPermissions, MIT License).
     function isValidV4HookMask(uint16 mask) external pure returns (bool) {
         if (mask > 0x3FFF) return false;
         if ((mask & (1 << 3)) != 0 && (mask & (1 << 7)) == 0) return false;
